@@ -129,6 +129,7 @@ public class MachineListActivity extends Activity {
         hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
         root.addView(hint);
 
+        Ui.fitSystemBars(root);
         setContentView(root);
     }
 

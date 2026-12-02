@@ -68,7 +68,9 @@ public class LevelActivity extends Activity implements SensorEventListener {
         root.setBackgroundColor(Ui.BG);
 
         // 上部：戻る＋台情報
-        root.addView(Ui.topBar(this, unit + "番台", null));
+        Button calib = Ui.button(this, "校正");
+        calib.setOnClickListener(v -> showCalibration());
+        root.addView(Ui.topBar(this, unit + "番台", calib));
         TextView name = Ui.text(this, (machine == null || machine.name.isEmpty() ? "" : machine.name + "　") + "／ " + store.name, 14, Ui.SUB);
         name.setGravity(Gravity.CENTER);
         name.setSingleLine(true);
@@ -99,13 +101,13 @@ public class LevelActivity extends Activity implements SensorEventListener {
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 18));
-        Button calib = Ui.button(this, "校正");
-        calib.setOnClickListener(v -> showCalibration());
+        Button prev = Ui.button(this, "← 前の台");
+        prev.setOnClickListener(v -> goTo(-1));
         Button next = Ui.button(this, "次の台 →");
-        next.setOnClickListener(v -> goNext());
+        next.setOnClickListener(v -> goTo(1));
         View shutter = shutter();
         shutter.setOnClickListener(v -> capture());
-        bar.addView(calib, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+        bar.addView(prev, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 84));
         sp.leftMargin = Ui.dp(this, 16);
         sp.rightMargin = Ui.dp(this, 16);
@@ -113,6 +115,7 @@ public class LevelActivity extends Activity implements SensorEventListener {
         bar.addView(next, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
         root.addView(bar);
 
+        Ui.fitSystemBars(root);
         setContentView(root);
         updateTexts();
         updateHistory();
@@ -216,6 +219,7 @@ public class LevelActivity extends Activity implements SensorEventListener {
         }
     }
 
+    /** 撮影：確認なしですぐ記録し、この画面のまま。 */
     private void capture() {
         if (capturing || !hasData) return;
         capturing = true;
@@ -224,44 +228,19 @@ public class LevelActivity extends Activity implements SensorEventListener {
         level.setFrozen(true);
         level.flash();
         vibrate(30);
-        status.setText("撮影しました");
-
-        String today = DataStore.today();
-        String md = today.substring(5).replace('-', '/');
-        StringBuilder msg = new StringBuilder();
-        msg.append(md).append("　").append(unit).append("番台");
-        if (machine != null && !machine.name.isEmpty()) msg.append("\n").append(machine.name);
-        msg.append("\n\nX = ").append(DataStore.fmt(sx)).append("°\nY = ").append(DataStore.fmt(sy)).append("°");
-        List<DataStore.Record> list = ds.recordsOf(store, unit);
-        if (!list.isEmpty() && list.get(0).date.equals(today)) {
-            msg.append("\n\n※今日はすでに記録があります。Excelには新しい方が入ります。");
-        }
-
-        AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("この角度を記録しますか？")
-                .setMessage(msg.toString())
-                .setPositiveButton("記録", (d, w) -> {
-                    ds.addRecord(store, unit, sx, sy);
-                    Toast.makeText(this, unit + "番台を記録しました", Toast.LENGTH_SHORT).show();
-                    finish();
-                })
-                .setNeutralButton("記録して次の台", (d, w) -> {
-                    ds.addRecord(store, unit, sx, sy);
-                    Toast.makeText(this, unit + "番台を記録しました", Toast.LENGTH_SHORT).show();
-                    goNext();
-                })
-                .setNegativeButton("撮り直し", null)
-                .create();
-        dlg.setOnDismissListener(d -> {
+        ds.addRecord(store, unit, sx, sy);
+        status.setText("記録しました　X " + DataStore.fmt(sx) + "°　Y " + DataStore.fmt(sy) + "°");
+        Toast.makeText(this, unit + "番台を記録しました", Toast.LENGTH_SHORT).show();
+        updateHistory();
+        // 少しだけ止めて見せてから、また動かす
+        level.postDelayed(() -> {
             capturing = false;
             level.setFrozen(false);
-            updateHistory();
-        });
-        dlg.show();
+        }, 700);
     }
 
-    /** 台リストで次の台番号へ */
-    private void goNext() {
+    /** 台リストで前（-1）／次（+1）の台へ */
+    private void goTo(int dir) {
         int idx = -1;
         for (int i = 0; i < store.machines.size(); i++) {
             if (store.machines.get(i).unit.equals(unit)) {
@@ -269,14 +248,14 @@ public class LevelActivity extends Activity implements SensorEventListener {
                 break;
             }
         }
-        if (idx < 0 || idx + 1 >= store.machines.size()) {
-            Toast.makeText(this, "最後の台です", Toast.LENGTH_SHORT).show();
-            finish();
+        int to = idx + dir;
+        if (idx < 0 || to < 0 || to >= store.machines.size()) {
+            Toast.makeText(this, dir > 0 ? "最後の台です" : "最初の台です", Toast.LENGTH_SHORT).show();
             return;
         }
         Intent i = new Intent(this, LevelActivity.class);
         i.putExtra("store", store.id);
-        i.putExtra("unit", store.machines.get(idx + 1).unit);
+        i.putExtra("unit", store.machines.get(to).unit);
         startActivity(i);
         overridePendingTransition(0, 0);
         finish();

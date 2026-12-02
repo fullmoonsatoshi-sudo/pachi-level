@@ -58,6 +58,7 @@ public class StoreListActivity extends Activity {
         bar.addView(backup, bp);
         root.addView(bar);
 
+        Ui.fitSystemBars(root);
         setContentView(root);
     }
 

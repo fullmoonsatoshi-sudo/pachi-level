@@ -31,6 +31,34 @@ public class Ui {
         a.getWindow().setNavigationBarColor(0xFF0E1012);
     }
 
+    /**
+     * 画面の上（時計などのステータスバー）と下（操作ボタン）に重ならないように余白を付ける。
+     * Android 15 以降は全画面表示が標準なので必須。キーボード表示中はその分も空ける。
+     */
+    public static void fitSystemBars(android.view.View root) {
+        final int l = root.getPaddingLeft(), t = root.getPaddingTop(), r = root.getPaddingRight(), b = root.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bottom, left, right;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(android.view.WindowInsets.Type.ime());
+                top = bars.top;
+                bottom = Math.max(bars.bottom, ime.bottom);
+                left = bars.left;
+                right = bars.right;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft();
+                right = insets.getSystemWindowInsetRight();
+            }
+            v.setPadding(l + left, t + top, r + right, b + bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
     public static GradientDrawable round(int color, float radiusPx) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
