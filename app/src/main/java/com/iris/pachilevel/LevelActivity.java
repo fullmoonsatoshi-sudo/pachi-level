@@ -203,7 +203,7 @@ public class LevelActivity extends Activity implements SensorEventListener {
             DataStore.Record r = list.get(0);
             boolean today = r.date.equals(DataStore.today());
             hist.setText((today ? "今日記録済み " : "前回 ") + r.timeText() + "　" + r.angleText()
-                    + "　（記録" + list.size() + "件 ▶）");
+                    + "　判定 " + r.gradeText() + "\n記録" + list.size() + "件・判定をつける ▶");
             hist.setTextColor(today ? Ui.OK : 0xFFCFD6DC);
         }
     }
@@ -283,28 +283,7 @@ public class LevelActivity extends Activity implements SensorEventListener {
     }
 
     private void showHistory() {
-        final List<DataStore.Record> list = ds.recordsOf(store, unit);
-        if (list.isEmpty()) return;
-        String[] items = new String[list.size()];
-        for (int i = 0; i < list.size(); i++) {
-            DataStore.Record r = list.get(i);
-            items[i] = r.date + "  " + r.angleText();
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(unit + "番台の記録（タップで削除）")
-                .setItems(items, (d, w) -> {
-                    DataStore.Record r = list.get(w);
-                    new AlertDialog.Builder(this)
-                            .setMessage(r.date + "  " + r.angleText() + " を削除しますか？")
-                            .setPositiveButton("削除", (d2, w2) -> {
-                                ds.deleteRecord(r);
-                                updateHistory();
-                            })
-                            .setNegativeButton("キャンセル", null)
-                            .show();
-                })
-                .setNegativeButton("閉じる", null)
-                .show();
+        RecordsDialog.show(this, store, unit, this::updateHistory);
     }
 
     private void showCalibration() {

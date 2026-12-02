@@ -46,11 +46,17 @@ public class StoreListActivity extends Activity {
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        LinearLayout bar = new LinearLayout(this);
+        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 18));
         Button add = Ui.button(this, "＋ 店舗を追加");
         add.setOnClickListener(v -> editStore(null));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 50));
-        lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 18));
-        root.addView(add, lp);
+        Button backup = Ui.button(this, "バックアップ・復元");
+        backup.setOnClickListener(v -> backupMenu());
+        bar.addView(add, new LinearLayout.LayoutParams(0, Ui.dp(this, 50), 1));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, Ui.dp(this, 50), 1);
+        bp.leftMargin = Ui.dp(this, 10);
+        bar.addView(backup, bp);
+        root.addView(bar);
 
         setContentView(root);
     }
@@ -102,6 +108,67 @@ public class StoreListActivity extends Activity {
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, Ui.dp(this, 8), 0, 0);
         list.addView(hint);
+    }
+
+    private static final int REQ_BACKUP = 11;
+    private static final int REQ_RESTORE = 12;
+
+    private void backupMenu() {
+        new AlertDialog.Builder(this)
+                .setTitle("バックアップ・復元")
+                .setMessage("アプリを入れ直す前にバックアップを保存しておけば、入れ直したあとに「復元」で記録・判定・店舗をすべて戻せます。")
+                .setPositiveButton("バックアップを保存", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    i.putExtra(Intent.EXTRA_TITLE, "パチンコ水平器_バックアップ_" + DataStore.today() + ".json");
+                    startActivityForResult(i, REQ_BACKUP);
+                })
+                .setNeutralButton("復元", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_RESTORE);
+                })
+                .setNegativeButton("閉じる", null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            if (req == REQ_BACKUP) {
+                java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt");
+                out.write(ds.exportJson().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.close();
+                Toast.makeText(this, "バックアップを保存しました", Toast.LENGTH_LONG).show();
+            } else if (req == REQ_RESTORE) {
+                java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                final String json = new String(bo.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                new AlertDialog.Builder(this)
+                        .setMessage("今のデータをバックアップの内容に置き換えます。よろしいですか？")
+                        .setPositiveButton("復元する", (d, w) -> {
+                            try {
+                                ds.importJson(json);
+                                Toast.makeText(this, "復元しました", Toast.LENGTH_LONG).show();
+                                refresh();
+                            } catch (Exception e) {
+                                Toast.makeText(this, "復元できませんでした：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                            }
+                        })
+                        .setNegativeButton("キャンセル", null)
+                        .show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "失敗しました：" + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void storeMenu(DataStore.Store s) {

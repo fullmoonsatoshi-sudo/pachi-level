@@ -33,6 +33,7 @@ public class ExcelIO {
         public String name;
         public Double[] xs;
         public Double[] ys;
+        public String[] gs; // 判定（記録がない日は null）
     }
 
     // ================= 書き出し =================
@@ -99,8 +100,8 @@ public class ExcelIO {
      * 3行目以降 = 各台の角度
      */
     public static void writeXlsx(OutputStream out, String sheetName, List<String> dates, List<Row> rows) throws Exception {
-        final int HEAD = 1, NUM = 2, TXT = 3;
-        int lastCol = 2 + dates.size() * 2 - 1;
+        final int HEAD = 1, NUM = 2, TXT = 3, GRADE = 4;
+        int lastCol = 2 + dates.size() * 3 - 1;
         if (lastCol < 1) lastCol = 1;
 
         StringBuilder sh = new StringBuilder();
@@ -125,8 +126,9 @@ public class ExcelIO {
         str(sh, "A1", "台番号", HEAD);
         str(sh, "B1", "機種名", HEAD);
         for (int i = 0; i < dates.size(); i++) {
-            str(sh, col(2 + i * 2) + "1", dates.get(i), HEAD);
-            empty(sh, col(3 + i * 2) + "1", HEAD);
+            str(sh, col(2 + i * 3) + "1", dates.get(i), HEAD);
+            empty(sh, col(3 + i * 3) + "1", HEAD);
+            empty(sh, col(4 + i * 3) + "1", HEAD);
         }
         sh.append("</row>");
         // 2行目
@@ -134,8 +136,9 @@ public class ExcelIO {
         empty(sh, "A2", HEAD);
         empty(sh, "B2", HEAD);
         for (int i = 0; i < dates.size(); i++) {
-            str(sh, col(2 + i * 2) + "2", "X", HEAD);
-            str(sh, col(3 + i * 2) + "2", "Y", HEAD);
+            str(sh, col(2 + i * 3) + "2", "X", HEAD);
+            str(sh, col(3 + i * 3) + "2", "Y", HEAD);
+            str(sh, col(4 + i * 3) + "2", "判定", HEAD);
         }
         sh.append("</row>");
         // データ
@@ -149,9 +152,11 @@ public class ExcelIO {
             else str(sh, "A" + r, row.unit, TXT);
             str(sh, "B" + r, row.name, TXT);
             for (int i = 0; i < dates.size(); i++) {
-                String cx = col(2 + i * 2) + r, cy = col(3 + i * 2) + r;
+                String cx = col(2 + i * 3) + r, cy = col(3 + i * 3) + r, cg = col(4 + i * 3) + r;
                 if (row.xs[i] != null) num(sh, cx, row.xs[i], NUM); else empty(sh, cx, NUM);
                 if (row.ys[i] != null) num(sh, cy, row.ys[i], NUM); else empty(sh, cy, NUM);
+                String g = row.gs == null ? null : row.gs[i];
+                if (g != null) str(sh, cg, g, GRADE); else empty(sh, cg, GRADE);
             }
             sh.append("</row>");
             r++;
@@ -160,7 +165,7 @@ public class ExcelIO {
         sh.append("<mergeCells count=\"").append(2 + dates.size()).append("\">")
           .append("<mergeCell ref=\"A1:A2\"/><mergeCell ref=\"B1:B2\"/>");
         for (int i = 0; i < dates.size(); i++) {
-            sh.append("<mergeCell ref=\"").append(col(2 + i * 2)).append("1:").append(col(3 + i * 2)).append("1\"/>");
+            sh.append("<mergeCell ref=\"").append(col(2 + i * 3)).append("1:").append(col(4 + i * 3)).append("1\"/>");
         }
         sh.append("</mergeCells>");
         sh.append("<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>");
@@ -178,11 +183,12 @@ public class ExcelIO {
                 + "<border><left style=\"thin\"><color rgb=\"FFBFBFBF\"/></left><right style=\"thin\"><color rgb=\"FFBFBFBF\"/></right>"
                 + "<top style=\"thin\"><color rgb=\"FFBFBFBF\"/></top><bottom style=\"thin\"><color rgb=\"FFBFBFBF\"/></bottom><diagonal/></border></borders>"
                 + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
-                + "<cellXfs count=\"4\">"
+                + "<cellXfs count=\"5\">"
                 + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\"/></xf>"
                 + "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf>"
                 + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\"/>"
+                + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\"/></xf>"
                 + "</cellXfs>"
                 + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
                 + "</styleSheet>";
@@ -234,15 +240,16 @@ public class ExcelIO {
         StringBuilder sb = new StringBuilder();
         sb.append('﻿'); // Excelで文字化けしないように
         sb.append("台番号,機種名");
-        for (String d : dates) sb.append(',').append(d).append(',');
+        for (String d : dates) sb.append(',').append(d).append(",,");
         sb.append("\r\n,");
-        for (int i = 0; i < dates.size(); i++) sb.append(",X,Y");
+        for (int i = 0; i < dates.size(); i++) sb.append(",X,Y,判定");
         sb.append("\r\n");
         for (Row r : rows) {
             sb.append(csvCell(r.unit)).append(',').append(csvCell(r.name));
             for (int i = 0; i < dates.size(); i++) {
                 sb.append(',').append(r.xs[i] == null ? "" : DataStore.fmt(r.xs[i]));
                 sb.append(',').append(r.ys[i] == null ? "" : DataStore.fmt(r.ys[i]));
+                sb.append(',').append(r.gs == null || r.gs[i] == null ? "" : r.gs[i]);
             }
             sb.append("\r\n");
         }

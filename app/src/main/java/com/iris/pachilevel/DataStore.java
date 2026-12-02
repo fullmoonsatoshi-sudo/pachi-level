@@ -48,6 +48,11 @@ public class DataStore {
         public double x;
         public double y;
         public long time;
+        public String grade = ""; // "" = 未選択（斜線）, A / B / C / D / X
+
+        public String gradeText() {
+            return grade == null || grade.isEmpty() ? "／" : grade;
+        }
 
         public String timeText() {
             return new SimpleDateFormat("M/d HH:mm", Locale.JAPAN).format(new Date(time));
@@ -56,6 +61,16 @@ public class DataStore {
         public String angleText() {
             return "x=" + fmt(x) + "°  y=" + fmt(y) + "°";
         }
+    }
+
+    /** 判定の選択肢（"" は未選択＝斜線） */
+    public static final String[] GRADES = {"", "A", "B", "C", "D", "X"};
+    public static final String[] GRADE_LABELS = {
+            "／　未選択", "A　超いい台", "B　いい台", "C　プラマイゼロ", "D　ダメな台", "X　判定不明"};
+
+    public static int gradeIndex(String g) {
+        for (int i = 0; i < GRADES.length; i++) if (GRADES[i].equals(g == null ? "" : g)) return i;
+        return 0;
     }
 
     private static DataStore instance;
@@ -134,7 +149,14 @@ public class DataStore {
     private void load() {
         if (!file.exists()) return;
         try {
-            JSONObject root = new JSONObject(readAll(new FileInputStream(file)));
+            loadJson(readAll(new FileInputStream(file)));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void loadJson(String json) throws Exception {
+        {
+            JSONObject root = new JSONObject(json);
             presetVersion = root.optInt("presetVersion", 0);
             offsetX = (float) root.optDouble("offX", 0);
             offsetY = (float) root.optDouble("offY", 0);
@@ -152,11 +174,26 @@ public class DataStore {
                     r.x = o.optDouble("x");
                     r.y = o.optDouble("y");
                     r.time = o.optLong("t");
+                    r.grade = o.optString("g", "");
                     records.add(r);
                 }
             }
-        } catch (Exception ignored) {
         }
+    }
+
+    /** バックアップ用：全データをJSON文字列で返す */
+    public synchronized String exportJson() {
+        return toJson();
+    }
+
+    /** バックアップから復元（今のデータは置き換え） */
+    public synchronized void importJson(String json) throws Exception {
+        new JSONObject(json); // 形式チェック
+        if (!json.contains("\"stores\"")) throw new Exception("このアプリのバックアップではありません");
+        stores.clear();
+        records.clear();
+        loadJson(json);
+        save();
     }
 
     /** アプリに同梱した店舗（assets/stores.json）を追加・補完する。 */
@@ -182,6 +219,22 @@ public class DataStore {
     }
 
     public synchronized void save() {
+        try {
+            String text = toJson();
+            File tmp = new File(file.getPath() + ".tmp");
+            FileOutputStream fo = new FileOutputStream(tmp);
+            fo.write(text.getBytes(StandardCharsets.UTF_8));
+            fo.close();
+            if (!tmp.renameTo(file)) {
+                fo = new FileOutputStream(file);
+                fo.write(text.getBytes(StandardCharsets.UTF_8));
+                fo.close();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String toJson() {
         try {
             JSONObject root = new JSONObject();
             root.put("presetVersion", presetVersion);
@@ -214,19 +267,13 @@ public class DataStore {
                 o.put("x", r.x);
                 o.put("y", r.y);
                 o.put("t", r.time);
+                o.put("g", r.grade == null ? "" : r.grade);
                 rs.put(o);
             }
             root.put("records", rs);
-            File tmp = new File(file.getPath() + ".tmp");
-            FileOutputStream fo = new FileOutputStream(tmp);
-            fo.write(root.toString().getBytes(StandardCharsets.UTF_8));
-            fo.close();
-            if (!tmp.renameTo(file)) {
-                fo = new FileOutputStream(file);
-                fo.write(root.toString().getBytes(StandardCharsets.UTF_8));
-                fo.close();
-            }
-        } catch (Exception ignored) {
+            return root.toString();
+        } catch (Exception e) {
+            return "{}";
         }
     }
 

@@ -124,7 +124,7 @@ public class MachineListActivity extends Activity {
         });
         root.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView hint = Ui.text(this, "タップで水平器を開く／長押しで台の編集・削除", 12, 0xFF6A737B);
+        TextView hint = Ui.text(this, "タップで水平器／長押しで記録・判定、台の編集", 12, 0xFF6A737B);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
         root.addView(hint);
@@ -206,8 +206,9 @@ public class MachineListActivity extends Activity {
     private void machineMenu(DataStore.Machine m) {
         new AlertDialog.Builder(this)
                 .setTitle(m.unit + "番台　" + m.name)
-                .setItems(new String[]{"台番号・機種名を編集", "この台を削除"}, (d, w) -> {
-                    if (w == 0) editMachine(m);
+                .setItems(new String[]{"記録を見る・判定をつける", "台番号・機種名を編集", "この台を削除"}, (d, w) -> {
+                    if (w == 0) RecordsDialog.show(this, store, m.unit, this::refresh);
+                    else if (w == 1) editMachine(m);
                     else {
                         new AlertDialog.Builder(this)
                                 .setMessage(m.unit + "番台を台リストから削除しますか？（記録は残ります）")
@@ -373,12 +374,14 @@ public class MachineListActivity extends Activity {
                 row.name = m.name;
                 row.xs = new Double[dates.size()];
                 row.ys = new Double[dates.size()];
+                row.gs = new String[dates.size()];
                 boolean any = false;
                 for (int i = 0; i < dates.size(); i++) {
                     DataStore.Record r = table.get(m.unit + "|" + dates.get(i));
                     if (r != null) {
                         row.xs[i] = r.x;
                         row.ys[i] = r.y;
+                        row.gs[i] = r.gradeText();
                         any = true;
                     }
                 }
@@ -478,7 +481,7 @@ public class MachineListActivity extends Activity {
                 tv[3].setText("");
             } else {
                 boolean done = r.date.equals(today);
-                tv[2].setText((done ? "今日 " : "") + r.timeText() + "　" + r.angleText());
+                tv[2].setText((done ? "今日 " : "") + r.timeText() + "　" + r.angleText() + "　判定 " + r.gradeText());
                 tv[2].setTextColor(done ? Ui.OK : Ui.SUB);
                 tv[3].setText(done ? "✓" : "");
             }
