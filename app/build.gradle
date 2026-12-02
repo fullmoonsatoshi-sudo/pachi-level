@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+// GitHub Actions でビルドするときは、Secrets の署名鍵で署名する
+def ksFile = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace 'com.iris.pachilevel'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.iris.pachilevel"
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName "2.0.0"
+    }
+
+    signingConfigs {
+        if (ksFile) {
+            release {
+                storeFile file(ksFile)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
