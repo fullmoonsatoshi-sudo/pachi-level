@@ -19,8 +19,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - name: 署名鍵を用意
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
