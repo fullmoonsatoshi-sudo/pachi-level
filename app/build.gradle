@@ -37,6 +37,10 @@ android {
     }
 
     buildTypes {
+        // Android Studio から実機へ入れる（デバッグ）ときも同じ鍵で署名し、GitHub版と上書きし合えるようにする
+        debug {
+            signingConfig signingConfigs.sideload
+        }
         release {
             minifyEnabled false
             signingConfig ksFile ? signingConfigs.release : signingConfigs.sideload
