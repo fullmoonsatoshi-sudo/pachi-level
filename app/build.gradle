@@ -13,11 +13,19 @@ android {
         applicationId "com.iris.pachilevel"
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName "2.3.0"
+        versionCode 6
+        versionName "2.4.0"
     }
 
     signingConfigs {
+        // スマホに直接入れる用の固定鍵（毎回同じ鍵で署名するので上書き更新できる）
+        // ※ユーザー了承のうえ公開リポジトリに置いている。Google Play に出すときは別の非公開の鍵を使うこと
+        sideload {
+            storeFile rootProject.file("signing/sideload.jks")
+            storePassword "pachilevel"
+            keyAlias "pachilevel"
+            keyPassword "pachilevel"
+        }
         if (ksFile) {
             release {
                 storeFile file(ksFile)
@@ -31,7 +39,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.sideload
         }
     }
     compileOptions {
